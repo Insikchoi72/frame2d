@@ -5,4 +5,4 @@
 - 열기: https://insikchoi72.github.io/frame2d/
 - 아이패드에 설치: Safari에서 위 주소를 열고 공유 → 홈 화면에 추가
 
-글꼴은 IBM Plex Sans KR(SIL OFL 1.1, `FONT-LICENSE.txt`)입니다.
+`font-*.woff2` 글꼴 파일만 IBM Plex Sans KR(SIL OFL 1.1, `licenses/IBM-Plex-Sans-KR-OFL.txt`)입니다. 이 라이선스는 해석기 코드에는 적용되지 않습니다.
