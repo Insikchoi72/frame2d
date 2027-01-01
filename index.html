@@ -40,7 +40,11 @@
 @font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(font-700-36.woff2) format('woff2');unicode-range:U+221A,U+222B,U+2264}
 @font-face{font-family:'IBM Plex Sans KR';font-weight:700;font-display:swap;src:url(font-700-37.woff2) format('woff2');unicode-range:U+2500}
 html{overscroll-behavior:none}
-@media (display-mode:standalone),(display-mode:fullscreen){#top #fs{display:none!important}}
+@media (display-mode:standalone),(display-mode:fullscreen){#top #fs{display:none!important}
+/* iPadOS 26은 상태 표시줄 아래에 흐림 효과를 덧씌운다. 맨 위에 화면 폭 전체의 불투명한 고정 막대가 있으면 단색으로 바뀐다. */
+#top{position:fixed;top:0;left:0;right:0;height:56px;z-index:25;background-color:#fff}}
+@media (display-mode:standalone) and (max-width:1100px),(display-mode:standalone) and (max-height:800px){#top{height:46px}}
+@media (display-mode:standalone) and (max-width:559px),(display-mode:standalone) and (max-width:900px) and (max-height:479px){#top{position:sticky;height:auto}}
 </style>
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#17201d;--mut:#5f6b66;--line:#d8dcd8;--soft:#f5f3ee;--side:#0e3b32;--side2:#1a5145;--sideh:#28695a;--on:#f3ede0;--ont:#0e3b32;--acc:#12805f;--L:#8a5a00;--M:#c2482a;--V:#1c6fc0;--N:#6a3fb0;--D:#b0327a;--R:#0f6e51;--hi:#cfe6dc}
