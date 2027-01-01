@@ -250,7 +250,7 @@ function solve(S){
         continue}
       const X=l.x||0,Y=l.y||0,px=R[0][0]*X+R[0][1]*Y,py=R[1][0]*X+R[1][1]*Y;
       if(l.t==='p'){const c=l.a,g=L-c;if(!(c>=0&&c<=L+1e-9))return {err:`부재 ${e+1} 집중하중 위치가 부재 길이(${+L.toFixed(3)} m)를 벗어났습니다.`};
-        ps.push({a:c,px,py});cut.push(c);f0[0]+=px*g/L;f0[6]+=px*c/L;f0[1]+=py*g*g*(3*c+g)/L**3;f0[7]+=py*c*c*(c+3*g)/L**3;f0[5]+=py*c*g*g/L**2;f0[11]-=py*c*c*g/L**2}}
+        const m0=l.M||0;ps.push({a:c,px,py,pm:m0});cut.push(c);f0[1]-=6*m0*c*g/L**3;f0[7]+=6*m0*c*g/L**3;f0[5]+=m0*g*(g-2*c)/L**2;f0[11]+=m0*c*(c-2*g)/L**2;f0[0]+=px*g/L;f0[6]+=px*c/L;f0[1]+=py*g*g*(3*c+g)/L**3;f0[7]+=py*c*c*(c+3*g)/L**3;f0[5]+=py*c*g*g/L**2;f0[11]-=py*c*c*g/L**2}}
     let k=k0.map(r=>[...r]),f=[...f0];
     if(!tru)for(const r of [m.ri&&5,m.rj&&11])if(r&&k[r][r]>1e-9*k0[r][r]){const kr=[...k[r]],p=kr[r],fr=f[r];k=k.map((w,i)=>w.map((v,j)=>i===r||j===r?0:v-kr[i]*kr[j]/p));f=f.map((v,i)=>i===r?0:v-kr[i]*fr/p)}
       else if(r){k[r].fill(0);k.forEach(w=>w[r]=0);f[r]=0}
@@ -278,11 +278,11 @@ function solve(S){
   mem.forEach((e,i)=>{const m=S.members[i];e.ug=e.dof.map(p=>U[p]);e.u=mv(e.T,e.ug);e.q=mv(e.k,e.u).map((v,j)=>v-e.f[j]);
     const [N1,V1,M1]=[e.q[0],e.q[1],e.q[5]],L=e.L;
     const I=(x,n,g)=>e.qs.reduce((s,q)=>x>q.a?s+q[g]*poly(q.c,x-q.a,n):s,0);
-    e.bend=x=>-M1*x*x/2+V1*x**3/6+I(x,4,'gy')+e.ps.reduce((s,p)=>x>p.a?s+p.py*(x-p.a)**3/6:s,0);
+    e.bend=x=>-M1*x*x/2+V1*x**3/6+I(x,4,'gy')+e.ps.reduce((s,p)=>x>p.a?s+p.py*(x-p.a)**3/6-p.pm*(x-p.a)**2/2:s,0);
     const th=(e.u[7]-e.u[1]-e.bend(L)/e.EI)/L;
     e.at=(x,side=1)=>{const on=e.ps.filter(p=>side>0?x>=p.a-1e-9:x>p.a+1e-9);return{
       N:-N1-I(x,1,'gx')-on.reduce((s,p)=>s+p.px,0),V:V1+I(x,1,'gy')+on.reduce((s,p)=>s+p.py,0),
-      M:-M1+V1*x+I(x,2,'gy')+on.reduce((s,p)=>s+p.py*(x-p.a),0),
+      M:-M1+V1*x+I(x,2,'gy')+on.reduce((s,p)=>s+p.py*(x-p.a)-p.pm,0),
       v:e.u[1]+th*x+e.bend(x)/e.EI,u:e.u[0]+(-N1*x-I(x,2,'gx')-on.reduce((s,p)=>s+p.px*(x-p.a),0))/e.EA}};
     const cuts=e.cut.sort((a,b)=>a-b).filter((v,i,z)=>!i||v-z[i-1]>1e-7);e.cuts=cuts;e.ext=[];
     for(let c=0;c<cuts.length-1;c++){const n=24,d=(cuts[c+1]-cuts[c])/n,tol=1e-9*(1+Math.abs(V1)); // V=0 위치를 이분법으로
@@ -320,7 +320,7 @@ function cutRect(S,A,sh){
    if(!got){const q=at((g.lo+g.hi)/2);rx=in0(q.x,q.y);got=true}
    const i=g.c0?face(g.c0,-1):id[b.i],j=g.c1?face(g.c1,1):id[b.j],ok=g.hi-g.lo>1e-9,k=members.length;if(ok)members.push({...b,i,j,ri:g.c0?false:b.ri,rj:g.c1?false:b.rj,o:g.m});
    for(const l of S.loads){if(l.t==='n'||l.m!==g.m)continue;
-    if(l.t==='p'){if(g.c0&&before(g.c0,l.a)||g.c1&&!before(g.c1,l.a))continue;if(ok)loads.push({...l,m:k,a:Math.max(0,l.a-g.lo)});else loads.push({t:'n',n:g.c0?i:j,x:l.x,y:l.y,M:0});F.push({k:'P',...at(l.a),fx:l.x||0,fy:l.y||0,M:0});continue}
+    if(l.t==='p'){if(g.c0&&before(g.c0,l.a)||g.c1&&!before(g.c1,l.a))continue;if(ok)loads.push({...l,m:k,a:Math.max(0,l.a-g.lo)});else loads.push({t:'n',n:g.c0?i:j,x:l.x,y:l.y,M:l.M||0});F.push({k:'P',...at(l.a),fx:l.x||0,fy:l.y||0,M:l.M||0});continue}
     const end=l.b===null?e.L:Math.min(l.b,e.L),n1=end-l.a,lo=Math.max(l.a,g.lo),hi=Math.min(end,g.hi);if(!ok||hi-lo<1e-9)continue;
     const w=wDir(l.dir,c,s);let Q=0,T=0;for(const [p,len,z] of pieces(l,l.a,n1)){const u0=Math.max(p,lo),u1=Math.min(p+len,hi);if(u1-u0<1e-12)continue;for(const [t,v] of [[-Math.sqrt(.6),5/9],[0,8/9],[Math.sqrt(.6),5/9]]){const x=(u0+u1)/2+(u1-u0)/2*t,d=x-p,q=(z[0]+z[1]*d+z[2]*d*d)*v*(u1-u0)/2;Q+=q;T+=q*x}}
     const qf=t=>qAt(l,t+lo-l.a,n1),o={...l,m:k,a:lo-g.lo,b:hi-g.lo,qf,...(l.sh==='t'?{w1:qf(0),w2:qf(hi-lo)}:{})};
@@ -443,7 +443,7 @@ const MQ={
 const $=s=>document.querySelector(s),svg=$('#svg'),cp=o=>JSON.parse(JSON.stringify(o));
 const SN={none:'없음',pin:'힌지(회전)',rx:'이동(수평)',ry:'이동(수직)',fix:'고정',spr:'스프링'};
 let S=cp(PRE[4].s),pi=4,mode='solve',tool='sel',res='M',on=['M'],step=0,sm=0,sel=null,pend=null,sc=1,show={num:true,load:true,grid:true,mat:!matchMedia('(max-width:559px),(max-width:900px) and (max-height:479px)').matches&&innerWidth>699,tab:false},U=[],Rd=[],V={s:60,x:0,y:0},A={};
-let D={k:[0,10000,0],sup:'pin',E:205,A:84.1,I:23700,snap:.5,nx:0,ny:0,nM:0,shp:'u',w:0,w2:0,dir:'Y',a:0,b:'',px:0,py:0,c:1};
+let D={k:[0,10000,0],sup:'pin',E:205,A:84.1,I:23700,snap:.5,nx:0,ny:0,nM:0,shp:'u',w:0,w2:0,dir:'Y',a:0,b:'',px:0,py:0,pM:0,c:1};
 let ci=0,ph=0,pa=[],held=null,done={};try{done=JSON.parse(localStorage.getItem('core10')||'{}')||{}}catch(e){}
 let mp=0,mx=0,ma={},ms=null,mc=null,hv=['',''];
 const nar=()=>matchMedia('(max-width:559px),(max-width:900px) and (max-height:479px)').matches,tall=()=>matchMedia('(orientation:portrait) and (min-width:560px) and (max-width:1100px) and (min-height:480px)').matches; // 휴대폰식 배치, 태블릿 세로 배치
@@ -492,7 +492,7 @@ function right(k){show.mat=k==='mat';show.tab=k==='tab';show.pen=k==='pen';kSig=
 function rail(){const R=$('#rail'),b=(a,k,on,x,t,c='')=>`<button data-${a}="${k}" aria-pressed="${on}" class="${c}">${x}${t}</button>`;
  R.innerHTML=mode==='model'?Object.entries(RT).map(([k,t])=>b('tool',k,tool===k,ico(k),t,k==='nl'?'gp':'')).join(''):mode==='solve'?Object.entries(RR).map(([k,t])=>b('res',k,on.includes(k)&&!(cutOn()&&!cutFlat()),ico(k),t+(on.includes(k)&&!(cutOn()&&!cutFlat())?`<u style="background:var(--${k})"></u>`:''))).join('')+b('cut','1',cut,ico('cut'),'자르기','gp'):mode==='learn'?RL.map((t,i)=>b('step',i,step===i,`<i>${i+1}</i>`,t)).join(''):'';railMore()}
 const railMore=()=>{const R=$('#rail');R.classList.toggle('more',R.scrollTop+R.clientHeight<R.scrollHeight-6)};
-const FF={node:[['snap','격자 간격 (m)']],mem:[['snap','격자 간격 (m)'],['E','E (GPa)'],['A','A (cm²)'],['I','I (cm⁴)']],nl:[['nx','Fx (kN)'],['ny','Fy (kN)'],['nM','M (kN·m)']],pl:[['px','Px (kN)'],['py','Py (kN)']]};
+const FF={node:[['snap','격자 간격 (m)']],mem:[['snap','격자 간격 (m)'],['E','E (GPa)'],['A','A (cm²)'],['I','I (cm⁴)']],nl:[['nx','Fx (kN)'],['ny','Fy (kN)'],['nM','M (kN·m)']],pl:[['px','Px (kN)'],['py','Py (kN)'],['pM','M (kN·m)']]};
 const SHP={u:['등분포','M2 6H38V22H2Z'],up:['삼각형 증가','M2 22L38 6V22Z'],dn:['삼각형 감소','M2 6L38 22H2Z'],tp:['사다리꼴','M2 5L38 14V22H2Z'],i:['이등변삼각형','M2 22L20 5L38 22Z'],q:['포물선','M2 22Q20 -10 38 22Z']};
 const SH={u:'등분포',t:'선형변화',i:'이등변삼각형',q:'포물선'},DR={Y:'전체 Y',X:'전체 X',YP:'전체 Y (수평투영)',XP:'전체 X (수직투영)',y:'부재 직각',x:'부재 축방향'};
 const fld=(k,l,ph='')=>`<label>${l}<input id="d-${k}" data-d="${k}" type="number" step="any" value="${D[k]}" placeholder="${ph}"></label>`;
@@ -508,7 +508,7 @@ const bt=(k,v,on,c='')=>`<button class="${c}" data-${k}="${v}" aria-pressed="${o
 const shOf=l=>l.sh!=='t'?l.sh:l.w1===0?'up':l.w2===0?'dn':'tp';
 const head=(t,d)=>`<div class="ph"><h2>${t}</h2><button class="rm" data-del="${d}">삭제</button><button class="x" data-un="1" aria-label="닫기">×</button></div>`;
 const ldForm=i=>{const l=S.loads[i],P=`loads.${i}.`,num=(k,t,ph='')=>`<label>${t}<input id="q-${k}" data-p="${P+k}" type="number" step="any" value="${l[k]??''}" placeholder="${ph}"></label>`,sh=l.t==='w'&&shOf(l),cs=`<label>하중 구분${caseB('lc',l.c||1)}</label>`;
- return head(l.t==='n'?`절점 ${l.n+1}의 절점하중`:`부재 ${l.m+1}의 ${l.t==='w'?'분포하중':'집중하중'}`,'l.'+i)+(l.t==='w'?shpB('lsh',sh)+(sh==='tp'?num('w1','시작 (kN/m)')+num('w2','끝 (kN/m)'):num(sh==='up'?'w2':'w1',(sh==='u'?'크기':'최대값')+' (kN/m)'))+cs+more('방향, 재하 구간',`<label>방향<select id="q-dir" data-p="${P}dir">${Object.entries(DR).map(([a,b])=>`<option value="${a}" ${a===l.dir?'selected':''}>${b}</option>`).join('')}</select></label>${num('a','시작 a (m)')+num('b','끝 b (m)','부재 끝')}`):num('x',(l.t==='n'?'Fx':'Px')+' (kN)')+num('y',(l.t==='n'?'Fy':'Py')+' (kN)')+(l.t==='n'?num('M','M (kN·m)'):num('a','위치 a (m)'))+cs)+`<p>아래 방향은 음수${l.t==='n'?', 모멘트는 반시계가 양수':''}입니다.</p>`};
+ return head(l.t==='n'?`절점 ${l.n+1}의 절점하중`:`부재 ${l.m+1}의 ${l.t==='w'?'분포하중':'집중하중'}`,'l.'+i)+(l.t==='w'?shpB('lsh',sh)+(sh==='tp'?num('w1','시작 (kN/m)')+num('w2','끝 (kN/m)'):num(sh==='up'?'w2':'w1',(sh==='u'?'크기':'최대값')+' (kN/m)'))+cs+more('방향, 재하 구간',`<label>방향<select id="q-dir" data-p="${P}dir">${Object.entries(DR).map(([a,b])=>`<option value="${a}" ${a===l.dir?'selected':''}>${b}</option>`).join('')}</select></label>${num('a','시작 a (m)')+num('b','끝 b (m)','부재 끝')}`):num('x',(l.t==='n'?'Fx':'Px')+' (kN)')+num('y',(l.t==='n'?'Fy':'Py')+' (kN)')+num('M','M (kN·m)')+(l.t==='p'?num('a','위치 a (m)'):'')+cs)+`<p>아래 방향은 음수${l.t!=='w'?', 모멘트는 반시계가 양수':''}입니다.</p>`};
 const TY={b:'보 부재',t:'트러스 부재'},TYH={b:'축력, 전단력, 휨모멘트를 모두 받습니다.',t:'양 끝이 힌지이고 축력만 받습니다. 하중은 절점에만 겁니다.'};
 const tyB=(k,at)=>segs(at,Object.entries(TY),k);
 const memForm=i=>{const m=S.members[i],t=m.ty==='t';return head('부재 '+(i+1),'m.'+i)+tyB(t?'t':'b','mty')+`<p>${TYH[t?'t':'b']}</p>${[['E','E (GPa)'],['A','A (cm²)'],...(t?[]:[['I','I (cm⁴)']])].map(([k,l])=>`<label>${l}<input id="q-${k}" data-p="members.${i}.${k}" type="number" step="any" value="${m[k]}"></label>`).join('')}`};
@@ -524,7 +524,7 @@ const toolForm=()=>({node:()=>`<div class="rw">${snapF()}</div>`,
  sup:()=>segs('sup',[['fix','고정'],['pin','힌지'],['rx','이동(수평)'],['ry','이동(수직)'],['spr','스프링'],['none','없음']],D.sup)+(D.sup==='spr'?`<div class="rw sp3">${sprForm(D.k,'d')}</div>`:''),
  hin:()=>'<p style="margin:4px 6px">부재의 끝 쪽을 누르면 힌지가 켜지고 꺼집니다.</p>',
  nl:()=>`<div class="rw">${fld('nx','Fx (kN)')+fld('ny','Fy (kN)')+fld('nM','M (kN·m)')+caseB('dc',D.c)}</div><p>아래 방향은 음수, 모멘트는 반시계가 양수입니다.</p>`,
- pl:()=>`<div class="rw">${fld('px','Px (kN)')+fld('py','Py (kN)')+caseB('dc',D.c)}</div><p>아래 방향은 음수입니다.</p>`,
+ pl:()=>`<div class="rw">${fld('px','Px (kN)')+fld('py','Py (kN)')+fld('pM','M (kN·m)')+caseB('dc',D.c)}</div><p>아래 방향은 음수, 모멘트는 반시계가 양수입니다.</p>`,
  wl:()=>wform()+'<p>아래 방향은 음수입니다.</p>'})[tool]?.()||'';
 let popOn=false;
 // 절점 평형: 절점에 바짝 붙여 부재를 자르고, 절점에 작용하는 힘을 실제 방향으로 그린다
@@ -578,7 +578,7 @@ const box=(t,h)=>`<div><b>${t}</b><div class="scroll">${h}</div></div>`;
 const p6=M=>PL.map(i=>Array.isArray(M[0])?PL.map(j=>M[i][j]):M[i]);
 function dock(){let h='';const ns=S.nodes.map((_,i)=>[i,i+1]),ms=S.members.map((_,i)=>[i,i+1]);
  if(mode==='model'){h=`<div class="row"><div><h3>절점</h3>${tb(['번호','X (m)','Y (m)','지점',''],S.nodes.map((n,i)=>`<tr ${isS('n',i)}><td>${i+1}</td><td>${inp(`nodes.${i}.x`,n.x)}</td><td>${inp(`nodes.${i}.y`,n.y)}</td><td>${pick(`nodes.${i}.s`,n.s,Object.entries(SN))}${n.s==='spr'?`<br><span style="font-size:13px;color:var(--mut)">${kTxt(n.k)}</span>`:''}</td><td><button data-del="n.${i}">삭제</button></td></tr>`))}<button class="b" data-add="n">절점 추가</button></div>
- <div><h3>절점하중·집중하중</h3>${tb(['종류','대상','X방향','Y방향','M (kN·m)','위치 a (m)','구분',''],S.loads.map((l,i)=>l.t==='w'?'':`<tr ${isS('l',i)}><td>${l.t==='n'?'절점하중 (kN)':'부재 집중 (kN)'}</td><td>${l.t==='n'?'절점 '+pick(`loads.${i}.n`,l.n,ns):'부재 '+pick(`loads.${i}.m`,l.m,ms)}</td><td>${inp(`loads.${i}.x`,l.x)}</td><td>${inp(`loads.${i}.y`,l.y)}</td><td>${l.t==='n'?inp(`loads.${i}.M`,l.M):''}</td><td>${l.t==='p'?inp(`loads.${i}.a`,l.a):''}</td><td>${pick(`loads.${i}.c`,l.c||1,cases().map(q=>[q.id,q.name]))}</td><td><button data-del="l.${i}">삭제</button></td></tr>`))}</div></div>
+ <div><h3>절점하중·집중하중</h3>${tb(['종류','대상','X방향','Y방향','M (kN·m)','위치 a (m)','구분',''],S.loads.map((l,i)=>l.t==='w'?'':`<tr ${isS('l',i)}><td>${l.t==='n'?'절점하중 (kN)':'부재 집중 (kN)'}</td><td>${l.t==='n'?'절점 '+pick(`loads.${i}.n`,l.n,ns):'부재 '+pick(`loads.${i}.m`,l.m,ms)}</td><td>${inp(`loads.${i}.x`,l.x)}</td><td>${inp(`loads.${i}.y`,l.y)}</td><td>${inp(`loads.${i}.M`,l.M||0)}</td><td>${l.t==='p'?inp(`loads.${i}.a`,l.a):''}</td><td>${pick(`loads.${i}.c`,l.c||1,cases().map(q=>[q.id,q.name]))}</td><td><button data-del="l.${i}">삭제</button></td></tr>`))}</div></div>
  <h3>분포하중</h3>${tb(['부재','모양','방향','w1 또는 최대값 (kN/m)','w2 (kN/m)','시작 a (m)','끝 b (m)','구분',''],S.loads.map((l,i)=>l.t!=='w'?'':`<tr ${isS('l',i)}><td>${pick(`loads.${i}.m`,l.m,ms)}</td><td>${pick(`loads.${i}.sh`,l.sh,Object.entries(SH))}</td><td>${pick(`loads.${i}.dir`,l.dir,Object.entries(DR))}</td><td>${inp(`loads.${i}.w1`,l.w1)}</td><td>${l.sh==='t'?inp(`loads.${i}.w2`,l.w2):''}</td><td>${inp(`loads.${i}.a`,l.a)}</td><td>${inp(`loads.${i}.b`,l.b)}</td><td>${pick(`loads.${i}.c`,l.c||1,cases().map(q=>[q.id,q.name]))}</td><td><button data-del="l.${i}">삭제</button></td></tr>`))}
  <h3>부재</h3>${tb(['번호','타입','시작','끝','E (GPa)','A (cm²)','I (cm⁴)','시작 힌지','끝 힌지',''],S.members.map((m,i)=>`<tr ${isS('m',i)}><td>${i+1}</td><td>${pick(`members.${i}.ty`,m.ty||'b',[['b','보'],['t','트러스']])}</td><td>${pick(`members.${i}.i`,m.i,ns)}</td><td>${pick(`members.${i}.j`,m.j,ns)}</td><td>${inp(`members.${i}.E`,m.E)}</td><td>${inp(`members.${i}.A`,m.A)}</td>${m.ty==='t'?'<td>–</td><td>힌지</td><td>힌지</td>':`<td>${inp(`members.${i}.I`,m.I)}</td><td>${pick(`members.${i}.ri`,!!m.ri,[[false,'강결'],[true,'힌지']])}</td><td>${pick(`members.${i}.rj`,!!m.rj,[[false,'강결'],[true,'힌지']])}</td>`}<td><button data-del="m.${i}">삭제</button></td></tr>`))}
  <details><summary>모델 저장·불러오기</summary><p>아래 글자를 복사해 보관하고, 다시 붙여넣어 불러올 수 있습니다.</p><textarea id="json" rows="4" style="width:100%;background:var(--soft);border:1px solid var(--line)" aria-label="모델 데이터">${JSON.stringify(pack(S))}</textarea><button class="b" id="copy">복사</button><button class="b" id="load">붙여넣은 모델 불러오기</button><span id="jm" role="status"></span></details>`}
@@ -749,7 +749,7 @@ function wload(l){const e=E(l.m),c='var(--L)',L=e.L||1,b=Math.min(l.b===null?L:l
 function loads(){let o='';const c='var(--L)';for(const [li,l] of S.loads.entries()){o+=`<g class="lg${sel&&sel[0]==='l'&&sel[1]===li&&mode==='model'?' hot':''}" data-li="${li}">`;
  if(l.t==='n'){const n=S.nodes[l.n],x=X(n.x),y=Y(n.y);if(l.x||l.y){const k=Math.hypot(l.x,l.y),dx=l.x/k,dy=-l.y/k,on=s=>S.members.some((m,q)=>{const e=E(q),t=m.i===l.n?1:m.j===l.n?-1:0;return t&&(e.ux*dx+e.uy*dy)*t*s>.97}),far=on(-1)&&!on(1)&&n.s==='none',h=far?58:0;o+=arrow(x+dx*h,y+dy*h,l.x,-l.y,50,c);o+=far?tx(x+dx*(h+22),y+dy*(h+16)+(dy>.3?4:0),lb(l,f(k)+' kN'),c):tx(x-l.x/k*62,y+l.y/k*58,lb(l,f(k)+' kN'),c)}if(l.M)o+=moment(x,y,l.M,c)+tx(x+30,y-24,lb(l,f(Math.abs(l.M))+' kN·m'),c)}
  else if(l.t==='w')o+=wload(l);else{const e=E(l.m),k=Math.hypot(l.x,l.y);if(k){const dx=l.x/k,dy=-l.y/k;
-  {const up=62*S.loads.filter(q=>q.t==='w'&&q.m===l.m&&q.a<=l.a&&(q.b===null?e.L:q.b)>=l.a).length,t=l.a/e.L,x=e.x1+e.ux*e.l*t,y=e.y1+e.uy*e.l*t;o+=arrow(x-dx*3,y-dy*3,dx,dy,50+up,c)+tx(x-dx*(68+up),y-dy*(60+up),lb(l,f(k)+' kN'),c)}}}o+='</g>'}return o}
+  {const up=62*S.loads.filter(q=>q.t==='w'&&q.m===l.m&&q.a<=l.a&&(q.b===null?e.L:q.b)>=l.a).length,t=l.a/e.L,x=e.x1+e.ux*e.l*t,y=e.y1+e.uy*e.l*t;o+=arrow(x-dx*3,y-dy*3,dx,dy,50+up,c)+tx(x-dx*(68+up),y-dy*(60+up),lb(l,f(k)+' kN'),c)}}if(l.M){const t=l.a/e.L,x=e.x1+e.ux*e.l*t,y=e.y1+e.uy*e.l*t,w=S.loads.some(q=>q.t==='w'&&q.m===l.m);o+=moment(x,y,l.M,c)+tx(x+(t>.999?-32:32),y+(w?34:-24),lb(l,f(Math.abs(l.M))+' kN·m'),c)}}o+='</g>'}return o}
 const nBand=v=>v==='N'&&S.members.every(m=>m.ty==='t')?.3:1;
 function axial(i,q){const e=E(i),z=Math.abs(q)<.005,F=z?'0':f(q)+' kN '+(q>0?'인장':'압축'),t=S.members.every((_,k)=>{const g=E(k);return g.l*Math.abs(g.ux)>136||g.l*Math.abs(g.uy)>90})?F:f(z?0:q),w=tw(t)+14,bad=S.members.map((_,k)=>{const g=E(k),x=g.x1+g.ux*g.l*.36,y=g.y1+g.uy*g.l*.36;return[x-11,y-11,x+11,y+11]});let B=null;
  for(const r of [.62,.66,.58,.7,.54,.74,.5,.78,.46,.25,.2]){const x=e.x1+e.ux*e.l*r,y=e.y1+e.uy*e.l*r,b=[x-w/2,y-12,x+w/2,y+12];let c=Math.abs(r-.62);[...boxes,...(show.num?bad:[])].forEach(k=>{if(hitB(b,k))c+=5});if(!B||c<B.c)B={c,x,y,b}}
@@ -766,9 +766,9 @@ function diagram(v){let o='';const base=Math.min(W()*.13,H()*.2)*sc;
  A.mem.forEach((e,i)=>{const g=E(i),pt=(x,q,ex=0)=>{const t=x/g.L*g.l,d=q*k+Math.sign(q*k)*ex;return[g.x1+g.ux*t+g.uy*d,g.y1+g.uy*t-g.ux*d]};
   o+=`<path d="M${g.x1} ${g.y1}L${e.pts.map(p=>pt(p.x,p[v]).map(z=>z.toFixed(1)).join(' ')).join('L')}L${g.x2} ${g.y2}Z" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2"/>`;
   let ls=[[0,e.at(0)[v]],[e.L,e.at(e.L,-1)[v]]];if(v==='N'&&Math.abs(ls[0][1]-ls[1][1])<.01){if(Math.abs(ls[0][1])>=mx*.004||S.members[i].ty==='t')axial(i,ls[0][1]);ls=[]}
-  if(v==='M')[...e.ext,...e.cuts.slice(1,-1)].forEach(x=>ls.push([x,e.at(x).M]));if(v==='V')e.cuts.slice(1,-1).forEach(x=>ls.push([x-e.L*.06,e.at(x,-1).V],[x+e.L*.06,e.at(x).V]));
-  PK.filter(z=>z.i===i).forEach(z=>{const q=e.at(z.x,z.x>e.L-1e-9?-1:1).M,m=(z.x+z.x2)/2,s=q*k>0?-1:1;late.push([z,pt(z.rg?m:z.x,q),s,c])});
-  ls.forEach(([x,q])=>{if(Math.abs(q)<mx*.004)return;const n0=S.nodes[S.members[i].i],zx=n0.x+e.R[0][0]*x,zy=n0.y+e.R[0][1]*x;if(PK.some(z=>Math.abs(z.v-q)<1e-6*mx&&(z.rg?z.i===i&&x>z.x-1e-6&&x<z.x2+1e-6:Math.hypot(z.X-zx,z.Y-zy)<1e-4)))return;const p=pt(x,q,15),nx=x<e.L*.02?16:x>e.L*.98?-16:0;if(mode==='solve'&&on.length>1){const a=p[0]+g.ux*nx,b=p[1]+g.uy*nx,t=f(q),w=tw(t)+4,z=pt(x,q,32),y=room(w,17,[[a,b],[a+g.ux*nx,b+g.uy*nx],[z[0]+g.ux*nx,z[1]+g.uy*nx],[a-g.ux*nx*2,b-g.uy*nx*2],[z[0]-g.ux*nx,z[1]-g.uy*nx],[pt(x,q,-12)[0]+g.ux*nx*2.4,pt(x,q,-12)[1]+g.uy*nx*2.4]]);o+=`<text x="${y.x}" y="${y.y+5}" text-anchor="middle" style="fill:${c}">${t}</text>`;return}o+=tx(p[0]+g.ux*nx,p[1]+g.uy*nx+5,f(q),c);boxes.push([p[0]+g.ux*nx-22,p[1]+g.uy*nx-9,p[0]+g.ux*nx+22,p[1]+g.uy*nx+9])})});late.forEach(z=>mark(...z));return o}
+  if(v==='M')[...e.ext,...e.cuts.slice(1,-1)].forEach(x=>{const a=e.at(x,-1).M,b=e.at(x).M;if(Math.abs(a-b)<mx*1e-6)ls.push([x,b]);else ls.push([x,a,-28],[x,b,28])});if(v==='V')e.cuts.slice(1,-1).filter(x=>!e.ps.some(p=>p.pm&&Math.abs(p.a-x)<1e-7)||Math.abs(e.at(x,-1).V-e.at(x).V)>mx*1e-6).forEach(x=>ls.push([x-e.L*.06,e.at(x,-1).V],[x+e.L*.06,e.at(x).V]));
+  PK.filter(z=>z.i===i).forEach(z=>{const q=z.v,m=(z.x+z.x2)/2,s=q*k>0?-1:1;late.push([z,pt(z.rg?m:z.x,q),s,c])});
+  ls.forEach(([x,q,sx])=>{if(Math.abs(q)<mx*.004)return;const n0=S.nodes[S.members[i].i],zx=n0.x+e.R[0][0]*x,zy=n0.y+e.R[0][1]*x;if(PK.some(z=>Math.abs(z.v-q)<1e-6*mx&&(z.rg?z.i===i&&x>z.x-1e-6&&x<z.x2+1e-6:Math.hypot(z.X-zx,z.Y-zy)<1e-4)))return;const p=pt(x,q,15),nx=sx||(x<e.L*.02?16:x>e.L*.98?-16:0);if(mode==='solve'&&on.length>1){const a=p[0]+g.ux*nx,b=p[1]+g.uy*nx,t=f(q),w=tw(t)+4,z=pt(x,q,32),y=room(w,17,[[a,b],[a+g.ux*nx,b+g.uy*nx],[z[0]+g.ux*nx,z[1]+g.uy*nx],[a-g.ux*nx*2,b-g.uy*nx*2],[z[0]-g.ux*nx,z[1]-g.uy*nx],[pt(x,q,-12)[0]+g.ux*nx*2.4,pt(x,q,-12)[1]+g.uy*nx*2.4]]);o+=`<text x="${y.x}" y="${y.y+5}" text-anchor="middle" style="fill:${c}">${t}</text>`;return}o+=tx(p[0]+g.ux*nx,p[1]+g.uy*nx+5,f(q),c);boxes.push([p[0]+g.ux*nx-22,p[1]+g.uy*nx-9,p[0]+g.ux*nx+22,p[1]+g.uy*nx+9])})});late.forEach(z=>mark(...z));return o}
 // ── 자르기: 사각형으로 구조를 떼어 내고 그 조각의 자유물체도와 평형식을 보여 준다
 let cut=false,cutP=true,ct=null; // cut 켜짐, cutP 오른쪽 창에 평형식 표시, ct 지금 자른 결과
 const cutOn=()=>cut&&mode==='solve'&&!A.err&&!!A.mem&&S.members.length>0;
@@ -820,7 +820,7 @@ function cutPanel(){if(!ct)return;const p=ct.pc.find(q=>q.nm===fr.nm),many=p.fac
  if(many&&!none)h+='<h3>절단면의 내력</h3>'+p.faces.map(q=>q.c).map(c=>`<div class="er1"><b style="flex-basis:auto;min-width:54px;white-space:nowrap">${cn(c)}</b><span>${(c.t?['N']:['N','V','M']).map(k=>`<b style="color:var(--${k});white-space:nowrap">${k} ${mn(c[k])}</b>`).join(', ')}</span></div>`).join('')+'<p>N과 V는 kN, M은 kN·m입니다. 음의 N은 압축입니다.</p>';
  {const hc=p.faces.filter(q=>!q.c.t&&Math.abs(q.c.ax[0])<1e-6);if(!p.rx&&hc.length>1&&hc.length===p.faces.length)h+=`<p class="cnote"><b>이 조각의 수평력은 기둥 전단력이 나누어 받습니다.</b> ${(()=>{const t=hc.reduce((t,q)=>t+q.fx,0),k=t<0?-1:1;return hc.map((q,i)=>(q.fx*k<0?'− ':i?'+ ':'')+f(Math.abs(q.fx))).join(' ')+' = '+f(t*k)})()} kN</p>`}
  const e=A.mem[c0.m],ca=c0.a,hitP=e.ps.find(q=>Math.abs(q.a-ca)<1e-9&&ca<e.L-1e-9&&ca>1e-9);
- if(hitP&&!many)h+=`<p class="cnote"><b>집중하중이 있는 자리입니다.</b> 하중을 지난 바로 다음을 잘랐습니다. 바로 앞에서 자르면 V = ${mn(e.at(ca,-1).V)} kN이고, 지나면 ${mn(c0.V)} kN입니다.</p>`;
+ if(hitP&&!many){const b=e.at(ca,-1),J=[['V','kN'],['M','kN·m']].filter(([k])=>!zr(b[k]-c0[k])).map(([k,u])=>`바로 앞에서 자르면 ${k} = ${mn(b[k])} ${u}이고, 지나면 ${mn(c0[k])} ${u}입니다.`);h+=`<p class="cnote"><b>집중하중이 있는 자리입니다.</b> 하중을 지난 바로 다음을 잘랐습니다. ${J.join(' ')}</p>`}
  else if(!many&&e.ext.some(x=>Math.abs(x-ca)<1e-6))h+='<p class="cnote"><b>V = 0인 자리입니다.</b> 휨모멘트가 늘다가 줄거나, 줄다가 느는 경계라서 이 구간의 극값입니다.</p>';
  if(!many&&A.deg>0)h+=`<p class="cnote"><b>${A.deg}차 부정정 구조입니다.</b> 반력은 평형식만으로 못 구해 강성법으로 구했습니다. 반력을 알고 나면 절단면의 내력은 정정 구조와 똑같이 평형식으로 나옵니다.</p>`;
  if(!many&&cx>.99){const c='var(--ink)',k=(x,d)=>arrow(x+d*52,40,d,0,24,'var(--N)')+arrow(x+d*12,40+d*20,0,d,40,'var(--V)')+arcM(x,40,d>0?0:Math.PI,d,'var(--M)',22)+ln(x-d*70,40,x,40,c,4)+ln(x,28,x,52,'#ff7a59',4);h+=`<details class="kk" ${kkO?'open':''}><summary>부호 약속</summary><svg class="fbd" viewBox="0 0 332 84" role="img" aria-label="절단면에서 N, V, M의 양의 방향">${k(82,1)+k(250,-1)}</svg><p>그림이 + 방향입니다. N은 당기면(인장), V는 왼쪽 조각의 절단면에서 아래로, M은 아래쪽이 당겨지면 +입니다. 도면의 화살표는 실제 방향으로 그리므로, 값이 음수이면 이 그림과 반대로 그려집니다.</p></details>`}
@@ -978,7 +978,7 @@ function pvUp(){const P=$('#pv'),L=$('#pnl');if(P)P.innerHTML='<b>손잡이 위�
 function pbCalc(q,k){const e=A.mem[q.m],x=Math.min(q.a,e.L),sd=q.a>=e.L-1e-9?-1:1,v=pbAt(q)[k],X=f(x,3),s=(a,t='')=>Math.abs(a)<5e-7?'':` ${a<0?'−':'+'} ${f(Math.abs(a),3)}${t}`,c=k==='N'?'gx':'gy',z=k==='N'?-1:1;let w=0,rest=0;
  for(const l of e.qs)if(x>l.a+1e-12){if(l.a===0&&!l.c[1]&&!l.c[2])w+=l.c[0]*l[c]*z;else rest+=l[c]*z*poly(l.c,x-l.a,k==='M'?2:1)}
  const P=e.ps.filter(p=>sd>0?x>=p.a-1e-9:x>p.a+1e-9),pc=p=>z*(k==='N'?p.px:p.py),V0=e.q[1],M0=-e.q[5],N0=-e.q[0];
- const t=k==='M'?(Math.abs(M0)<5e-7?'':f(M0,3))+s(V0,` × ${X}`)+s(w,` × ${X}² ÷ 2`)+P.map(p=>s(pc(p),` × ${f(x-p.a,3)}`)).join(''):f(k==='V'?V0:N0,3)+s(w,` × ${X}`)+P.map(p=>s(pc(p))).join('');
+ const t=k==='M'?(Math.abs(M0)<5e-7?'':f(M0,3))+s(V0,` × ${X}`)+s(w,` × ${X}² ÷ 2`)+P.map(p=>s(pc(p),` × ${f(x-p.a,3)}`)+s(-p.pm)).join(''):f(k==='V'?V0:N0,3)+s(w,` × ${X}`)+P.map(p=>s(pc(p))).join('');
  const T=(t.replace(/^ \+ /,'').replace(/^ − /,'−')||'0')+s(rest,' (나머지 분포하중)');return `<b style="color:var(--${k})">${k}</b> = ${/ [×+−] /.test(T)?T+' = ':''}<b>${f(v,2)} ${UR[k]}</b>`}
 {const G=$('#grip');let g=null;const foot=ev=>{const p=pos(ev),e=E(pb.m);return((p[0]-e.x1)*e.ux+(p[1]-e.y1)*e.uy)/e.l*e.L};
  G.onpointerdown=ev=>{if(ev.button)return;g={d:foot(ev)-pb.a};G.setPointerCapture(ev.pointerId);ev.preventDefault();G.focus({preventScroll:true})};
@@ -1054,7 +1054,7 @@ function act(p){note='';const ae=document.activeElement;if(ae&&/INPUT|SELECT/.te
  else if(T==='node'){if(spot(p).n===undefined)edit(()=>{put(p);knit(S)})}
  else if(T==='mem'){if(n<0||pend===n)pend=null;else if(pend===null)pend=n;else{const i=pend,j=n;if(!S.members.some(q=>q.i===i&&q.j===j||q.i===j&&q.j===i)){edit(()=>S.members.push(newM(i,j)));dl={i,j,mv:-1}}pend=n}}
  else if(T==='sup'&&n>=0)edit(()=>{const q=S.nodes[n];delete q.k;setSup(q,D.sup)});
- else if(T==='nl'&&n>=0&&!(+D.nx||+D.ny||+D.nM)||T==='pl'&&m&&!(+D.px||+D.py)||T==='wl'&&m&&!(+D.w||D.shp==='tp'&&+D.w2))say('하중 값이 0입니다. 왼쪽에서 값을 먼저 입력하세요. 아래 방향은 음수입니다.');
+ else if(T==='nl'&&n>=0&&!(+D.nx||+D.ny||+D.nM)||T==='pl'&&m&&!(+D.px||+D.py||+D.pM)||T==='wl'&&m&&!(+D.w||D.shp==='tp'&&+D.w2))say('하중 값이 0입니다. 왼쪽에서 값을 먼저 입력하세요. 아래 방향은 음수입니다.');
  else if(T==='nl'&&n>=0)edit(()=>S.loads.push(tag({t:'n',n,x:+D.nx,y:+D.ny,M:+D.nM})));
  else if(T==='le'){let k=pickL(p);const l=S.loads[k];if(l&&l.t==='n'&&sel&&sel[0]==='l'){const s=S.loads.flatMap((q,i)=>q.t==='n'&&q.n===l.n?[i]:[]),j=s.indexOf(sel[1]);if(j>=0)k=s[(j-1+s.length)%s.length]} // 같은 절점에 겹친 하중은 누를 때마다 번갈아 고른다
   sel=k>=0?['l',k]:null;side();if(sel&&nar())$('#cv').scrollIntoView({block:'end'})}
@@ -1064,7 +1064,7 @@ function act(p){note='';const ae=document.activeElement;if(ae&&/INPUT|SELECT/.te
  else if(T==='hin'&&m&&S.members[m.i].ty==='t')say(`부재 ${m.i+1}은 트러스 부재라 양 끝이 이미 힌지입니다.`);
  else if(T==='hin'&&m)edit(()=>{const q=S.members[m.i],k=m.t<.5?'ri':'rj';q[k]=!q[k]});
  else if(T==='wl'&&m)edit(()=>S.loads.push(tag(WL(m.i,'uiq'.includes(D.shp)?D.shp:'t',D.shp==='up'?0:D.w,D.shp==='up'?D.w:D.shp==='tp'?D.w2:0,D.dir,D.a,D.b===''?null:D.b))));
- else if(T==='pl'&&m)edit(()=>S.loads.push(tag({t:'p',m:m.i,a:+Math.min(E(m.i).L,snap(m.a)).toFixed(6),x:+D.px,y:+D.py})));
+ else if(T==='pl'&&m)edit(()=>S.loads.push(tag({t:'p',m:m.i,a:+Math.min(E(m.i).L,snap(m.a)).toFixed(6),x:+D.px,y:+D.py,...(+D.pM?{M:+D.pM}:{})})));
  dock();draw();chrome()}
 svg.onpointermove=ev=>{if(ev.pointerType==='touch'&&!pts.has(ev.pointerId))return;const p=pos(ev);if(pts.has(ev.pointerId))pts.set(ev.pointerId,p);
  if(pinch){if(pts.size>1){const q=span();V.s=Math.max(4,Math.min(600,pinch.s*q.d/pinch.d));V.x=pinch.w[0]-(q.m[0]-W()/2)/V.s;V.y=pinch.w[1]+(q.m[1]-H()/2)/V.s;draw()}return}
@@ -1092,7 +1092,7 @@ const clean=s=>{const o=base(s),ids=(Array.isArray(s.cases)?s.cases:[]).filter(q
  // 하중계수: 1.0이 아닌 것만 남긴다
  const fc=Object.entries(s.fac&&typeof s.fac==='object'?s.fac:{}).filter(([k,v])=>(o.cases||DEF).some(q=>q.id===+k)&&Number.isFinite(v)&&v!==1);if(fc.length)o.fac=Object.fromEntries(fc);return o};
 const base=s=>({nodes:s.nodes.map(n=>({x:+n.x,y:+n.y,s:n.s,...(n.s==='spr'?{k:[0,1,2].map(i=>n.k[i]===null?null:+n.k[i])}:{})})),members:s.members.map(m=>({i:+m.i,j:+m.j,E:m.E,A:m.A,I:m.I,...(m.ty==='t'?{ri:true,rj:true,ty:'t'}:{ri:!!m.ri,rj:!!m.rj})})),loads:s.loads.flatMap(l=>one(l).map(q=>l.c>1&&Number.isInteger(l.c)?{...q,c:l.c}:q))});
-const one=l=>[l].flatMap(l=>l.t==='w'&&!SH[l.sh]?[[l.y,'Y'],[l.x,'X']].filter(q=>+q[0]).map(q=>WL(+l.m,'u',+q[0],0,q[1])):l.t==='n'?{t:'n',n:+l.n,x:+l.x||0,y:+l.y||0,M:+l.M||0}:l.t==='w'?WL(+l.m,l.sh,+l.w1||0,+l.w2||0,DR[l.dir]?l.dir:'Y',+l.a||0,l.b===null||l.b===undefined?null:+l.b||0):{t:'p',m:+l.m,a:+l.a||0,x:+l.x||0,y:+l.y||0});
+const one=l=>[l].flatMap(l=>l.t==='w'&&!SH[l.sh]?[[l.y,'Y'],[l.x,'X']].filter(q=>+q[0]).map(q=>WL(+l.m,'u',+q[0],0,q[1])):l.t==='n'?{t:'n',n:+l.n,x:+l.x||0,y:+l.y||0,M:+l.M||0}:l.t==='w'?WL(+l.m,l.sh,+l.w1||0,+l.w2||0,DR[l.dir]?l.dir:'Y',+l.a||0,l.b===null||l.b===undefined?null:+l.b||0):{t:'p',m:+l.m,a:+l.a||0,x:+l.x||0,y:+l.y||0,...(+l.M?{M:+l.M}:{})});
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.fp){fr.nm=d.fp;draw()}
  else if(d.cut){cut=!cut;if(cut){on=['V','M'];res='M';cutP=true;if(!show.mat&&!show.pen)right('mat')}kSig='';fit();all()}
